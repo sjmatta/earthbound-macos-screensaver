@@ -18,7 +18,7 @@ EarthBound's battle backgrounds as an offline macOS screensaver, with a native p
 
 ## Build and preview
 
-Requires Node.js 24+, Xcode, and Task. CI builds with Node.js 24 and 26. Studio and its experimental extension target macOS 14+. [Task installation](https://taskfile.dev/installation/)
+Requires Node.js 24+, Xcode, and Task. `.nvmrc` and release builds use Node.js 26. CI tests both Node.js 24 and 26. Studio and its experimental extension target macOS 14+. [Task installation](https://taskfile.dev/installation/)
 
 ```sh
 git clone https://github.com/sjmatta/earthbound-macos-screensaver.git
