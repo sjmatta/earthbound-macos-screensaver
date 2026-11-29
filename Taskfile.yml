@@ -36,7 +36,6 @@ tasks:
     cmds:
       - echo "=== Earthbound Screensaver Setup ==="
       - echo "Node.js version:" $(node -v)
-      - rm -rf dist
       # npm ci, not npm install: the engine is a git dependency, so only the
       # lockfile's pinned commit makes a build reproducible.
       - echo "Installing dependencies..."
@@ -46,79 +45,106 @@ tasks:
       - task: verify-web-assets
       - echo ""
       - echo "=== Setup Complete ==="
-      - echo "Web assets built in dist/"
+      - echo "Web assets built in dist/web/"
     sources:
       - src/**/*
       - vite.config.js
+      - scripts/verify-web-assets.sh
       - package.json
+      - package-lock.json
+      - Taskfile.yml
     generates:
-      - dist/index.html
-      - dist/screensaver.js
-      - dist/assets/**/*
+      - node_modules/.package-lock.json
+      - dist/web/index.html
+      - dist/web/screensaver.js
+      - dist/web/assets/**/*
 
   verify-web-assets:
-    desc: Assert the built HTML still loads from a file:// URL (see CLAUDE.md)
+    desc: Verify that the built renderer can load from a file URL
     cmds:
-      - |
-        set -e
-        echo "Verifying file:// compatibility of dist/index.html..."
-        if grep -qE 'type="module"|crossorigin' dist/index.html; then
-          echo "ERROR: dist/index.html contains type=\"module\" or crossorigin."
-          echo "Module scripts enforce CORS, which fails silently on file:// origins and"
-          echo "leaves the screensaver blank. Check fileUrlCompatPlugin in vite.config.js."
-          exit 1
-        fi
-        if ! grep -q '<script src="./screensaver.js"></script>' dist/index.html; then
-          echo "ERROR: dist/index.html is missing the plain <script> tag for screensaver.js."
-          exit 1
-        fi
-        # An IIFE bundle opens with "(". Compared via grep rather than [ ] because a
-        # bare paren is a test operator in some shells and the check passes silently.
-        if ! head -c 1 dist/screensaver.js | grep -qF '('; then
-          echo "ERROR: dist/screensaver.js does not look like an IIFE bundle."
-          echo "Check build.rollupOptions.output.format in vite.config.js."
-          exit 1
-        fi
-        echo "  OK: plain <script> tag, IIFE bundle, no CORS-enforcing attributes."
+      - sh scripts/verify-web-assets.sh
+
+  stage:web:
+    internal: true
+    deps: [setup]
+    cmds:
+      - rm -rf native/Resources
+      - mkdir -p native/Resources
+      - cp -R dist/web/. native/Resources/
+      - cp NOTICES native/Resources/NOTICES.txt
+    sources:
+      - dist/web/**/*
+      - NOTICES
+      - Taskfile.yml
+    generates:
+      - native/Resources/index.html
+      - native/Resources/screensaver.js
+      - native/Resources/NOTICES.txt
+      - native/Resources/assets/**/*
 
   build:
-    desc: Build native .saver bundle (runs setup if needed)
-    deps: [ensure-web-assets]
+    desc: Build the native .saver bundle
+    deps: [stage:web]
     preconditions:
       - sh: command -v xcodebuild
         msg: "Xcode is required. Install from App Store or run: xcode-select --install"
     cmds:
-      - echo "=== Building {{.SAVER_NAME}}.saver ==="
-      - echo "Copying web assets to native bundle..."
-      - rm -rf native/{{.SAVER_NAME}}/Resources
-      - mkdir -p native/{{.SAVER_NAME}}/Resources
-      - cp dist/index.html native/{{.SAVER_NAME}}/Resources/
-      - cp dist/screensaver.js native/{{.SAVER_NAME}}/Resources/
-      - cp -R dist/assets native/{{.SAVER_NAME}}/Resources/
-      - echo "Building native screensaver..."
-      - cd native && xcodebuild -project {{.SAVER_NAME}}.xcodeproj -target {{.SAVER_NAME}} -configuration Release CODE_SIGN_IDENTITY="-" 2>&1 | grep -E "(Building|Compiling|Linking|error:|warning:|BUILD)" || true
-      - test -d native/build/Release/{{.SAVER_NAME}}.saver
-      - echo "Copying to dist..."
-      - cp -R native/build/Release/{{.SAVER_NAME}}.saver dist/
-      - echo ""
-      - echo "=== Build Complete ==="
-      - echo "Output{{":"}} dist/{{.SAVER_NAME}}.saver"
+      - xcodebuild -quiet -project native/{{.SAVER_NAME}}.xcodeproj -scheme {{.SAVER_NAME}} -configuration Release -destination 'generic/platform=macOS' -derivedDataPath native/build/{{.SAVER_NAME}} CODE_SIGN_IDENTITY="-"
+      - rm -rf dist/{{.SAVER_NAME}}.saver
+      - cp -R native/build/{{.SAVER_NAME}}/Build/Products/Release/{{.SAVER_NAME}}.saver dist/
+      - sh scripts/verify-web-assets.sh dist/{{.SAVER_NAME}}.saver/Contents/Resources/Resources
+      - codesign --verify --strict dist/{{.SAVER_NAME}}.saver
     sources:
       - native/{{.SAVER_NAME}}/**/*.swift
       - native/{{.SAVER_NAME}}/**/*.plist
-      - dist/**/*
+      - native/Shared/**/*.swift
+      - native/Resources/**/*
+      - native/{{.SAVER_NAME}}.xcodeproj/project.pbxproj
+      - scripts/verify-web-assets.sh
+      - Taskfile.yml
     generates:
       - dist/{{.SAVER_NAME}}.saver/**/*
 
-  ensure-web-assets:
-    desc: Build web assets if not present
-    internal: true
-    status:
-      - test -f dist/index.html
-      - test -f dist/screensaver.js
-      - test -d dist/assets
+  build:studio:
+    desc: Build the standalone preview app (macOS 14+)
     cmds:
-      - task: setup
+      - task: build:studio-app
+        vars: {STUDIO_TARGET: EarthboundStudio}
+      - test ! -e dist/EarthboundStudio.app/Contents/PlugIns/EarthboundExtension.appex
+
+  build:studio:experimental:
+    desc: Build a separate Studio app with the experimental extension (macOS 14+)
+    cmds:
+      - task: build:studio-app
+        vars: {STUDIO_TARGET: EarthboundStudioExperimental}
+      - sh scripts/verify-web-assets.sh dist/EarthboundStudioExperimental.app/Contents/PlugIns/EarthboundExtension.appex/Contents/Resources/Resources
+
+  build:studio-app:
+    internal: true
+    deps: [stage:web]
+    cmds:
+      - xcodebuild -quiet -project native/EarthboundStudio.xcodeproj -scheme {{.STUDIO_TARGET}} -configuration Release -destination 'generic/platform=macOS' -derivedDataPath native/build/{{.STUDIO_TARGET}} CODE_SIGN_IDENTITY="-"
+      - rm -rf dist/{{.STUDIO_TARGET}}.app
+      - cp -R native/build/{{.STUDIO_TARGET}}/Build/Products/Release/{{.STUDIO_TARGET}}.app dist/
+      - sh scripts/verify-web-assets.sh dist/{{.STUDIO_TARGET}}.app/Contents/Resources/Resources
+      - codesign --verify --strict --deep dist/{{.STUDIO_TARGET}}.app
+
+  preview:
+    desc: Build and open the standalone background studio
+    deps: [build:studio]
+    cmds:
+      - open dist/EarthboundStudio.app
+
+  test:
+    desc: Run deterministic renderer and selection tests
+    cmds:
+      - npm test
+
+  project:studio:
+    desc: Regenerate the committed Studio project after editing native/studio.yml
+    cmds:
+      - mkdir -p native/Resources
+      - xcodegen generate --spec native/studio.yml
 
   # =============================================================================
   # Installation
@@ -157,7 +183,7 @@ tasks:
       - echo "Launching screensaver..."
       - open -a ScreenSaverEngine
 
-  preview:
+  preview:settings:
     desc: Open System Settings to screensaver preview
     cmds:
       - open "x-apple.systempreferences:com.apple.preference.desktopscreeneffect"
@@ -249,7 +275,7 @@ tasks:
       - echo "Cleaning build artifacts..."
       - rm -rf dist
       - rm -rf native/build
-      - rm -rf native/{{.SAVER_NAME}}/Resources
+      - rm -rf native/Resources
       - rm -rf node_modules
       - echo "Done."
 
@@ -285,11 +311,7 @@ tasks:
       - echo "WKWebView-based screensavers show blank screens because macOS marks"
       - echo "the WebView as 'occluded', pausing all JavaScript and CSS animations."
       - echo ""
-      - echo "Required fix in Swift{{":"}}"
-      - echo "  let selector = NSSelectorFromString(\"_setWindowOcclusionDetectionEnabled{{\":\"}}\")"
-      - echo "  if webView.responds(to{{":"}} selector) {"
-      - echo "      webView.perform(selector, with{{":"}} false)"
-      - echo "  }"
+      - echo "See docs/renderer.md for the legacy WebKit occlusion workaround."
       - echo ""
       - echo "BROKEN APIs (crash on macOS 15+){{":"}}"
       - echo "  config.preferences.setValue(true, forKey{{":"}} \"allowFileAccessFromFileURLs\")"

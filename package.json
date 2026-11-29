@@ -21,7 +21,8 @@
     "dev": "vite",
     "build:vite": "vite build",
     "test": "node --test tests/*.test.js",
-    "capture": "node scripts/capture-frame.mjs"
+    "capture": "node scripts/capture-frame.mjs",
+    "build:studio": "task build:studio"
   },
   "engines": {
     "node": ">= 24.0.0"

@@ -25,7 +25,7 @@ export default defineConfig({
   base: './',
   plugins: [arraybuffer(), fileUrlCompatPlugin()],
   build: {
-    outDir: '../dist',
+    outDir: '../dist/web',
     emptyOutDir: true,
     codeSplitting: false,
     rollupOptions: {
