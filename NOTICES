@@ -124,3 +124,12 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+EARTHBOUND REFERENCE TABLES
+
+Scrolling parameters, the sine lookup table, and encounter pairings/names were
+extracted from https://github.com/Herringway/ebsrc. The pinned revision and
+source file hashes are in src/data/reference.json. These are original game data,
+not newly authored artwork. EarthBound / Mother 2 belongs to its respective
+rights holders. The importer is scripts/import-reference-data.py.
