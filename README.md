@@ -18,7 +18,7 @@ EarthBound's battle backgrounds as an offline macOS screensaver, with a native p
 
 ## Build and preview
 
-Requires Node.js 24+, Xcode, and [Task](https://taskfile.dev). Local validation used Xcode 26.6 and macOS 26.5.2. Studio and its experimental extension target macOS 14+.
+Requires Node.js 24+, Xcode, and Task. CI builds with Node.js 24 and 26. Studio and its experimental extension target macOS 14+. [Task installation](https://taskfile.dev/installation/)
 
 ```sh
 git clone https://github.com/sjmatta/earthbound-macos-screensaver.git
@@ -33,7 +33,7 @@ task build             # dist/EarthboundScreensaver.saver
 task build:studio      # dist/EarthboundStudio.app
 task build:studio:experimental # dist/EarthboundStudioExperimental.app with .appex
 task install           # install the legacy .saver in ~/Library/Screen Savers
-task preview:settings  # open the System Settings screensaver pane
+task preview:settings  # open Wallpaper or Screen Saver settings
 npm test               # state, renderer, selection, and built-page startup checks
 scripts/test-native.sh # repeated-stop and cross-display restart checks
 npm run dev            # browser development; add ?preview=true for the gallery
@@ -69,7 +69,7 @@ For browser use, add URL parameters:
 
 ## Installation and macOS compatibility
 
-Build and run `task install` to install the legacy saver. On Tahoe, select it through **System Settings → Wallpaper → Screen Saver**. Earlier versions have a separate Screen Saver pane. Local bundles use ad-hoc signing; Developer ID notarization has not been performed.
+Run `task install` to build and install Earthbound's self-contained `.saver` in `~/Library/Screen Savers`, then run `task preview:settings`. On macOS 26 and later, go to **Wallpaper → Screen Saver → Custom → Other** and select **Earthbound Screensaver**. Earlier versions have a separate Screen Saver pane. `task run` launches the currently selected system saver. The bundle uses macOS's built-in WebKit for rendering. Local bundles use ad-hoc signing and releases are currently unnotarized.
 
 Legacy WKWebView screensavers have documented OS lifecycle and display issues. This project keeps its occlusion and dismissal workarounds. The new extension uses private Apple APIs and is **experimental**; successful compilation and native preview rendering do not establish lock-screen, multi-monitor, or future-OS compatibility. [Current implementation notes](docs/renderer.md), [September research review](docs/2026-09-06-review.md).
 
