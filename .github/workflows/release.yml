@@ -37,7 +37,7 @@ jobs:
       - name: Create release archive
         run: |
           cd dist
-          zip -r ../EarthboundScreensaver-${GITHUB_REF_NAME}.zip EarthboundScreensaver.saver
+          zip -r "../EarthboundScreensaver-${GITHUB_REF_NAME}.zip" EarthboundScreensaver.saver
 
       - name: Upload release asset
         uses: softprops/action-gh-release@v2

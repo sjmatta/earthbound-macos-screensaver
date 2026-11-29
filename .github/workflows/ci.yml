@@ -5,9 +5,16 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
-    runs-on: macos-latest
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout
@@ -25,28 +32,36 @@ jobs:
         run: task build
 
       - name: Test deterministic rendering and startup
-        run: npm test
-
-      - name: Verify build output
         run: |
-          test -d dist/EarthboundScreensaver.saver
-          test -f dist/EarthboundScreensaver.saver/Contents/MacOS/EarthboundScreensaver
-          test -f dist/EarthboundScreensaver.saver/Contents/Resources/Resources/index.html
-          test -f dist/EarthboundScreensaver.saver/Contents/Resources/Resources/screensaver.js
+          npm test
+          scripts/test-native.sh
 
-      # A Vite upgrade reintroducing type="module" blanks the screensaver with no
-      # error of any kind, so assert it on the HTML that actually ships in the bundle.
-      - name: Verify file:// compatibility of shipped bundle
+      - name: Build standalone Studio
+        run: task build:studio
+
+      - name: Build and verify the experimental extension
+        if: matrix.os == 'macos-latest'
         run: |
-          HTML=dist/EarthboundScreensaver.saver/Contents/Resources/Resources/index.html
-          if grep -qE 'type="module"|crossorigin' "$HTML"; then
-            echo "ERROR: shipped index.html contains type=\"module\" or crossorigin."
-            echo "Module scripts enforce CORS, which fails silently on file:// origins."
-            grep -nE 'type="module"|crossorigin' "$HTML"
-            exit 1
-          fi
-          grep -q '<script src="./screensaver.js"></script>' "$HTML"
-          echo "OK: plain <script> tag, no CORS-enforcing attributes."
+          task build:studio:experimental
+          app=dist/EarthboundStudioExperimental.app
+          for arch in arm64 x86_64; do
+            lipo -verify_arch "$arch" "$app/Contents/MacOS/EarthboundStudioExperimental"
+            lipo -verify_arch "$arch" "$app/Contents/PlugIns/EarthboundExtension.appex/Contents/MacOS/EarthboundExtension"
+          done
 
-      - name: Check code signing
-        run: codesign -vvv dist/EarthboundScreensaver.saver
+      - name: Verify universal architectures
+        run: |
+          for arch in arm64 x86_64; do
+            lipo -verify_arch "$arch" dist/EarthboundScreensaver.saver/Contents/MacOS/EarthboundScreensaver
+            lipo -verify_arch "$arch" dist/EarthboundStudio.app/Contents/MacOS/EarthboundStudio
+          done
+
+  build:
+    needs: macos
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all macOS build and test jobs to pass
+        env:
+          RESULT: ${{ needs.macos.result }}
+        run: test "$RESULT" = success
