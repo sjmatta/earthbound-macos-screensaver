@@ -28,7 +28,7 @@ export default defineConfig({
     outDir: '../dist/web',
     emptyOutDir: true,
     codeSplitting: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         format: 'iife',
         entryFileNames: 'screensaver.js',

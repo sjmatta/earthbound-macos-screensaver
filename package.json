@@ -28,11 +28,11 @@
     "node": ">= 24.0.0"
   },
   "dependencies": {
-    "earthbound-battle-backgrounds": "github:gjtorikian/Earthbound-Battle-Backgrounds-JS#282fdd303e9d97d47bca568f03e549fb60028cf6",
-    "string.prototype.padstart": "^3.1.0"
+    "earthbound-battle-backgrounds": "github:gjtorikian/Earthbound-Battle-Backgrounds-JS#572caf31f996e3055251368011a5d073b5a59003",
+    "string.prototype.padstart": "^3.1.7"
   },
   "devDependencies": {
-    "vite": "^8.2.2",
+    "vite": "^8.4.0",
     "vite-plugin-arraybuffer": "^0.1.4"
   }
 }
