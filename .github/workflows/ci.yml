@@ -44,17 +44,15 @@ jobs:
         run: |
           task build:studio:experimental
           app=dist/EarthboundStudioExperimental.app
-          for arch in arm64 x86_64; do
-            lipo -verify_arch "$arch" "$app/Contents/MacOS/EarthboundStudioExperimental"
-            lipo -verify_arch "$arch" "$app/Contents/PlugIns/EarthboundExtension.appex/Contents/MacOS/EarthboundExtension"
-          done
+          sh scripts/verify-universal.sh \
+            "$app/Contents/MacOS/EarthboundStudioExperimental" \
+            "$app/Contents/PlugIns/EarthboundExtension.appex/Contents/MacOS/EarthboundExtension"
 
       - name: Verify universal architectures
         run: |
-          for arch in arm64 x86_64; do
-            lipo -verify_arch "$arch" dist/EarthboundScreensaver.saver/Contents/MacOS/EarthboundScreensaver
-            lipo -verify_arch "$arch" dist/EarthboundStudio.app/Contents/MacOS/EarthboundStudio
-          done
+          sh scripts/verify-universal.sh \
+            dist/EarthboundScreensaver.saver/Contents/MacOS/EarthboundScreensaver \
+            dist/EarthboundStudio.app/Contents/MacOS/EarthboundStudio
 
   build:
     needs: macos
